@@ -1,55 +1,42 @@
-// Smoke-test the service-role Supabase connection and report Postgres / PostGIS versions.
-// Note: supabase-js can only invoke RPC functions exposed in PostgREST's API schemas
-// (default: public). version() lives in pg_catalog and postgis_version() lives in the
-// extensions schema, so a wrapper function is required to surface them through the REST API.
-import { supabaseAdmin } from "@/lib/supabase/service";
+// Smoke-test the direct Postgres connection (transaction pooler) and report PostgreSQL + PostGIS info.
+import { sql } from "@/lib/db/sql";
 
-const WRAPPER_SQL = `CREATE OR REPLACE FUNCTION public.gateway_db_info()
-  RETURNS json
-  LANGUAGE sql
-  STABLE
-  AS $$
-    SELECT json_build_object(
-      'pg_version', version(),
-      'postgis_version', extensions.postgis_version()
-    );
-  $$;`;
+type Row = {
+  pg_version: string;
+  postgis_version: string;
+  db: string;
+  role: string;
+};
 
 async function main() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) {
-    console.error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
+  if (!process.env.DATABASE_URL) {
+    console.error("DATABASE_URL is not set");
     process.exit(1);
   }
-  console.log(`Supabase URL: ${url}`);
-  console.log("");
 
-  // Preferred path: a wrapper RPC we control in the public schema.
-  const wrapper = await supabaseAdmin.rpc("gateway_db_info" as never);
-  if (!wrapper.error) {
-    console.log("Result (via gateway_db_info):");
-    console.log(JSON.stringify(wrapper.data, null, 2));
-    return;
-  }
+  const rows = await sql<Row[]>`
+    SELECT
+      version()                       AS pg_version,
+      extensions.postgis_version()    AS postgis_version,
+      current_database()              AS db,
+      current_user                    AS role
+  `;
 
-  // Fallback: try the bare functions in case they were already exposed.
-  const [pg, postgis] = await Promise.all([
-    supabaseAdmin.rpc("version" as never),
-    supabaseAdmin.rpc("postgis_version" as never),
-  ]);
-
-  console.log("pg_version     :", pg.error ? `(not exposed: ${pg.error.message})` : pg.data);
-  console.log("postgis_version:", postgis.error ? `(not exposed: ${postgis.error.message})` : postgis.data);
-  console.log("");
-  console.log("Connectivity OK (PostgREST responded with structured errors, not a network failure).");
-  console.log("");
-  console.log("To get real version output, paste this into Supabase Dashboard → SQL Editor and re-run:");
-  console.log("");
-  console.log(WRAPPER_SQL);
+  const r = rows[0];
+  console.log("pg_version     :", r.pg_version);
+  console.log("postgis_version:", r.postgis_version);
+  console.log("db             :", r.db);
+  console.log("role           :", r.role);
 }
 
-main().catch((err) => {
-  console.error("Fatal:", err);
-  process.exit(1);
-});
+main()
+  .then(async () => {
+    await sql.end({ timeout: 5 });
+    process.exit(0);
+  })
+  .catch(async (err: unknown) => {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("FAILED:", msg);
+    await sql.end({ timeout: 5 }).catch(() => {});
+    process.exit(1);
+  });
