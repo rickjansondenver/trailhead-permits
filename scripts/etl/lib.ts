@@ -266,10 +266,17 @@ export async function probeStatic(url: string): Promise<{ ok: boolean; status: n
 }
 
 /**
- * Page through an ArcGIS REST query endpoint, return all features as a single
- * GeoJSON FeatureCollection. Logs page boundaries.
+ * Result of one paged-query attempt.
+ *   - "ok": page returned features (possibly empty)
+ *   - "transient": 5xx / ArcGIS error code 500 / network — retryable
+ *   - "fatal": 4xx other than 5xx — not retried
  */
-export async function fetchArcGisAllPages(args: {
+type PageOutcome =
+  | { kind: "ok"; features: unknown[]; exceeded: boolean }
+  | { kind: "transient"; reason: string }
+  | { kind: "fatal"; reason: string };
+
+interface ArcGisFetchArgs {
   endpoint: string;
   where: string;
   bbox?: [number, number, number, number]; // [west, south, east, north] WGS84
@@ -277,62 +284,182 @@ export async function fetchArcGisAllPages(args: {
   outSR: number;
   pageSize: number;
   label: string;
-}): Promise<{ type: "FeatureCollection"; features: unknown[] }> {
-  const features: unknown[] = [];
-  let offset = 0;
-  // Hard guard against runaway loops on a misbehaving endpoint.
-  const HARD_CAP = 10_000_000;
 
-  while (offset < HARD_CAP) {
-    const params = new URLSearchParams({
-      where: args.where,
-      outFields: args.outFields,
-      outSR: String(args.outSR),
-      f: "geojson",
-      returnGeometry: "true",
-      resultOffset: String(offset),
-      resultRecordCount: String(args.pageSize),
-    });
-    if (args.bbox) {
-      const [w, s, e, n] = args.bbox;
-      params.set("geometry", `${w},${s},${e},${n}`);
-      params.set("geometryType", "esriGeometryEnvelope");
-      params.set("inSR", "4326");
-      params.set("spatialRel", "esriSpatialRelIntersects");
-    }
-    const url = `${args.endpoint}?${params.toString()}`;
-    const res = await fetch(url, {
+  // Resilient mode (optional). If retryOn5xx is unset/false, behaviour matches
+  // the original simple fetcher: 5xx throws.
+  retryOn5xx?: boolean;
+  retryCount?: number;
+  retryBackoffMs?: number[];
+  continueOnPageFailure?: boolean;
+  logFailedOffsetsPath?: string;
+  secondPassFailedOffsets?: boolean;
+}
+
+function buildPageUrl(args: ArcGisFetchArgs, offset: number): string {
+  const params = new URLSearchParams({
+    where: args.where,
+    outFields: args.outFields,
+    outSR: String(args.outSR),
+    f: "geojson",
+    returnGeometry: "true",
+    resultOffset: String(offset),
+    resultRecordCount: String(args.pageSize),
+  });
+  if (args.bbox) {
+    const [w, s, e, n] = args.bbox;
+    params.set("geometry", `${w},${s},${e},${n}`);
+    params.set("geometryType", "esriGeometryEnvelope");
+    params.set("inSR", "4326");
+    params.set("spatialRel", "esriSpatialRelIntersects");
+  }
+  return `${args.endpoint}?${params.toString()}`;
+}
+
+async function fetchOnePageOnce(args: ArcGisFetchArgs, offset: number): Promise<PageOutcome> {
+  const url = buildPageUrl(args, offset);
+  let res: Response;
+  try {
+    res = await fetch(url, {
       headers: { Accept: "application/json", "User-Agent": "trailhead-permits/0.1 (+etl)" },
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status} from ${args.endpoint}`);
-    const json = (await res.json()) as {
-      type?: string;
-      features?: unknown[];
-      error?: { code?: number; message?: string };
-      exceededTransferLimit?: boolean;
-      properties?: { exceededTransferLimit?: boolean };
-    };
-    if (json.error) {
-      throw new Error(
-        `ArcGIS error from ${args.endpoint}: ${json.error.code ?? ""} ${json.error.message ?? ""}`,
+  } catch (e) {
+    return { kind: "transient", reason: `fetch threw: ${e instanceof Error ? e.message : String(e)}` };
+  }
+  if (res.status >= 500) {
+    return { kind: "transient", reason: `HTTP ${res.status}` };
+  }
+  if (!res.ok) {
+    return { kind: "fatal", reason: `HTTP ${res.status}` };
+  }
+  let json: any;
+  try {
+    json = await res.json();
+  } catch (e) {
+    return { kind: "transient", reason: `json parse: ${e instanceof Error ? e.message : String(e)}` };
+  }
+  if (json.error) {
+    const code = Number(json.error.code ?? 0);
+    const reason = `ArcGIS error ${code}: ${json.error.message ?? ""}`;
+    if (code >= 500 || code === 0) return { kind: "transient", reason };
+    return { kind: "fatal", reason };
+  }
+  const batch = (json.features ?? []) as unknown[];
+  const exceeded =
+    json.exceededTransferLimit === true ||
+    json.properties?.exceededTransferLimit === true;
+  return { kind: "ok", features: batch, exceeded };
+}
+
+async function fetchOnePageWithRetry(args: ArcGisFetchArgs, offset: number): Promise<PageOutcome> {
+  const retries = args.retryOn5xx ? (args.retryCount ?? 0) : 0;
+  const backoff = args.retryBackoffMs ?? [1000, 4000, 16000];
+  let lastReason = "no-attempt";
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const r = await fetchOnePageOnce(args, offset);
+    if (r.kind === "ok") return r;
+    if (r.kind === "fatal") return r;
+    lastReason = r.reason;
+    if (attempt < retries) {
+      const delay = backoff[Math.min(attempt, backoff.length - 1)] ?? 1000;
+      process.stderr.write(
+        `    ${args.label}: offset=${offset} ${r.reason} — retrying in ${delay}ms (attempt ${attempt + 1}/${retries})\n`,
       );
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
-    const batch = json.features ?? [];
-    features.push(...batch);
+  }
+  return { kind: "transient", reason: `retries exhausted: ${lastReason}` };
+}
+
+/**
+ * Page through an ArcGIS REST query endpoint, return all features as a single
+ * GeoJSON FeatureCollection. Logs page boundaries.
+ *
+ * In simple mode (no retry flags), throws on 5xx — preserving the original
+ * fail-fast behaviour for endpoints that work cleanly.
+ *
+ * In resilient mode (retryOn5xx=true), each page is retried with exponential
+ * backoff; offsets that still fail are logged and the loop continues. After
+ * the main loop, if secondPassFailedOffsets is enabled, those offsets are
+ * retried once more. Final failed offsets (if any) are written to
+ * logFailedOffsetsPath and returned in the result.
+ */
+export async function fetchArcGisAllPages(
+  args: ArcGisFetchArgs,
+): Promise<{ type: "FeatureCollection"; features: unknown[]; failedOffsets: number[] }> {
+  const features: unknown[] = [];
+  const failedOffsets: number[] = [];
+  let offset = 0;
+  const HARD_CAP = 10_000_000;
+  const resilient = args.retryOn5xx === true;
+
+  // ----- Main pass -----
+  while (offset < HARD_CAP) {
+    const r = await fetchOnePageWithRetry(args, offset);
+
+    if (r.kind === "fatal") {
+      // 4xx is never retried — no point continuing.
+      throw new Error(`fatal at offset=${offset}: ${r.reason}`);
+    }
+    if (r.kind === "transient") {
+      // Retries exhausted on this page.
+      if (resilient && args.continueOnPageFailure) {
+        process.stderr.write(
+          `    ${args.label}: offset=${offset} FAILED after retries (${r.reason}) — recording and continuing\n`,
+        );
+        failedOffsets.push(offset);
+        offset += args.pageSize;
+        continue;
+      }
+      throw new Error(`HTTP/ArcGIS failure at offset=${offset}: ${r.reason}`);
+    }
+
+    // Success.
+    features.push(...r.features);
     process.stderr.write(
-      `    ${args.label}: page offset=${offset} got=${batch.length} total=${features.length}\n`,
+      `    ${args.label}: page offset=${offset} got=${r.features.length} total=${features.length}\n`,
     );
 
-    const exceeded =
-      json.exceededTransferLimit === true ||
-      json.properties?.exceededTransferLimit === true;
-
-    if (batch.length === 0) break;
-    if (batch.length < args.pageSize && !exceeded) break;
-    offset += batch.length;
+    if (r.features.length === 0) break;
+    if (r.features.length < args.pageSize && !r.exceeded) break;
+    offset += r.features.length;
   }
 
-  return { type: "FeatureCollection", features };
+  // ----- Second pass on failed offsets -----
+  const stillFailed: number[] = [];
+  if (resilient && args.secondPassFailedOffsets && failedOffsets.length > 0) {
+    process.stderr.write(
+      `    ${args.label}: SECOND PASS — retrying ${failedOffsets.length} failed offset(s)\n`,
+    );
+    for (const o of failedOffsets) {
+      const r = await fetchOnePageWithRetry(args, o);
+      if (r.kind === "ok") {
+        features.push(...r.features);
+        process.stderr.write(
+          `    ${args.label}: 2nd-pass offset=${o} got=${r.features.length} total=${features.length}\n`,
+        );
+      } else {
+        process.stderr.write(
+          `    ${args.label}: 2nd-pass offset=${o} STILL FAILED (${r.kind === "transient" ? r.reason : r.reason})\n`,
+        );
+        stillFailed.push(o);
+      }
+    }
+  } else if (resilient) {
+    // Resilient mode without 2nd pass — keep first-pass failures as final.
+    stillFailed.push(...failedOffsets);
+  }
+
+  // ----- Persist final failed offsets (if any) -----
+  if (resilient && args.logFailedOffsetsPath && stillFailed.length > 0) {
+    await fsp.mkdir(path.dirname(args.logFailedOffsetsPath), { recursive: true });
+    const lines = stillFailed.map((o) => String(o)).join("\n") + "\n";
+    await fsp.writeFile(args.logFailedOffsetsPath, lines, "utf8");
+    process.stderr.write(
+      `    ${args.label}: wrote ${stillFailed.length} failed offset(s) to ${args.logFailedOffsetsPath}\n`,
+    );
+  }
+
+  return { type: "FeatureCollection", features, failedOffsets: stillFailed };
 }
 
 export async function fileSize(p: string): Promise<number> {

@@ -1,14 +1,17 @@
 // Registry of upstream spatial datasets we ingest.
-// Two kinds:
-//   - "static_zip" / "static_geojson": a single HTTP file at a stable URL
+// Three kinds:
+//   - "static_zip" / "static_geojson": a single HTTP file at a stable URL.
+//     For static_zip, the post-extraction contents drive verification:
+//     a shapefile zip yields .shp + sidecars (verified explicitly), a
+//     File-Geodatabase zip yields a *.gdb directory.
 //   - "arcgis_query": an ArcGIS REST FeatureService/MapServer query endpoint
-//                     that we page through and serialize to one GeoJSON file
+//     that we page through and serialize to one GeoJSON file. May be set
+//     into "resilient" mode for endpoints that throttle/500 on heavy pages.
 //
 // All paths in `savedAs` / `expectedFiles` are RELATIVE to data/raw/.
 
 export type SourceId =
   | "padus_national_clip"
-  | "blm_sma"
   | "usfs_roads_co_ut_bbox"
   | "usfs_trails"
   | "usfs_wilderness"
@@ -30,9 +33,9 @@ export interface ArcGisSource {
   kind: "arcgis_query";
   id: SourceId;
   label: string;
-  endpoint: string;                              // .../MapServer/<layerId>/query
-  where: string;                                 // pass "1=1" for unfiltered
-  bbox?: [number, number, number, number];        // [west, south, east, north] WGS84
+  endpoint: string;                                // .../MapServer/<layerId>/query
+  where: string;                                   // pass "1=1" for unfiltered
+  bbox?: [number, number, number, number];          // [west, south, east, north] WGS84
   outFields: string;
   outSR: number;
   pageSize: number;
@@ -41,14 +44,24 @@ export interface ArcGisSource {
   sizeRangeMB: { min: number; max: number };
   featureRange: { min: number; max: number };
   notes: string;
+
+  // ----- Resilient pagination (optional) -----
+  // When set, the fetcher retries each page on 5xx with exponential backoff,
+  // logs offsets that still fail after retries, and (if enabled) does a
+  // second pass over those offsets after the main loop.
+  retryOn5xx?: boolean;                            // default false
+  retryCount?: number;                             // default 0
+  retryBackoffMs?: number[];                       // [1000, 4000, 16000]
+  continueOnPageFailure?: boolean;                 // default false
+  logFailedOffsetsPath?: string;                   // path under data/processed/
+  secondPassFailedOffsets?: boolean;               // default false
 }
 
 export type Source = StaticSource | ArcGisSource;
 
 export const RAW_DIR = "data/raw";
 
-// CO+UT roughed-out bounding box in WGS84. West edge clears the UT/NV line,
-// east clears CO/KS, south clears UT/AZ + CO/NM, north clears UT/ID + CO/WY.
+// CO+UT roughed-out bounding box in WGS84.
 const CO_UT_BBOX: [number, number, number, number] = [-113.0, 36.5, -101.5, 41.5];
 
 export const SOURCES: Source[] = [
@@ -57,35 +70,15 @@ export const SOURCES: Source[] = [
     id: "padus_national_clip",
     label: "PAD-US 4.0 National File Geodatabase (clip CO+UT in 5b)",
     // The original `manager/download/<cuid>` URL returns the ScienceBase File Manager
-    // SPA (HTML), not the file — that path is for browser users who load the React
-    // app and trigger an authenticated S3 download. The legacy `?name=` query against
-    // the public catalog/file/get endpoint resolves the same S3-backed file
-    // unauthenticated and serves application/x-zip-compressed bytes directly.
+    // SPA (HTML), not the file. The legacy `?name=` query against the public
+    // catalog/file/get endpoint resolves the same S3-backed file unauthenticated.
     url: "https://www.sciencebase.gov/catalog/file/get/652ef930d34edd15305a9b03?name=PADUS4_0Geodatabase.zip",
     savedAs: "padus/PADUS4_0Geodatabase.zip",
     expectedFiles: ["padus/PADUS4_0Geodatabase.zip"],
     sizeRangeMB: { min: 1500, max: 2000 },
     notes:
-      "PAD-US 4.0 national, ~1.59 GB. Source file is S3-backed (pathOnDisk=__s3__). Clipped to CO+UT bbox in 5b.",
+      "PAD-US 4.0 national, ~1.59 GB. Source for BOTH the padus table AND the surface_management_agency table — the latter is derived in 5b by filtering PAD-US polygons by Mang_Name (BLM/USFS/NPS/USFWS/BIA/STATE/etc.). Clipped to CO+UT bbox in 5b.",
     version: "4.0",
-  },
-  {
-    kind: "arcgis_query",
-    id: "blm_sma",
-    label: "BLM SMA Cached_without_PriUnk layer 1 (CO+UT bbox)",
-    endpoint:
-      "https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_SMA_Cached_without_PriUnk/MapServer/1/query",
-    where: "1=1",
-    bbox: CO_UT_BBOX,
-    outFields: "*",
-    outSR: 4326,
-    pageSize: 2000,
-    savedAs: "blm_sma/blm_sma_co_ut_bbox.geojson",
-    expectedFiles: ["blm_sma/blm_sma_co_ut_bbox.geojson"],
-    sizeRangeMB: { min: 0.5, max: 1500 },
-    featureRange: { min: 100, max: 500000 },
-    notes:
-      "BLM Cached SMA service, layer 1 (Surface Management Agency, all agencies). Bbox-filtered. Cached MapServer (Query capability confirmed).",
   },
   {
     kind: "arcgis_query",
@@ -108,36 +101,36 @@ export const SOURCES: Source[] = [
   {
     kind: "arcgis_query",
     id: "usfs_trails",
-    label: "USFS National Forest System Trails (CO+UT bbox)",
+    label: "USFS National Forest System Trails (CO+UT bbox, resilient)",
     endpoint:
       "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0/query",
     where: "1=1",
     bbox: CO_UT_BBOX,
     outFields: "*",
     outSR: 4326,
-    pageSize: 2000,
+    pageSize: 500,
     savedAs: "usfs/trail_mvum/usfs_trails_co_ut.geojson",
     expectedFiles: ["usfs/trail_mvum/usfs_trails_co_ut.geojson"],
     sizeRangeMB: { min: 1, max: 1500 },
     featureRange: { min: 500, max: 1000000 },
     notes:
-      "EDW_TrailNFSPublish_01 layer 0 (105 fields). Bbox filter — service has no region/state field.",
+      "Resilient pagination. Server-side throttling on bigger pages — 500/page with exponential backoff. Logs failed offsets for second pass.",
+    retryOn5xx: true,
+    retryCount: 3,
+    retryBackoffMs: [1000, 4000, 16000],
+    continueOnPageFailure: true,
+    logFailedOffsetsPath: "data/processed/usfs_trails_failed_offsets.txt",
+    secondPassFailedOffsets: true,
   },
   {
-    kind: "arcgis_query",
+    kind: "static_zip",
     id: "usfs_wilderness",
-    label: "USFS National Wilderness Areas (national, no filter)",
-    endpoint:
-      "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_Wilderness_01/MapServer/0/query",
-    where: "1=1",
-    outFields: "*",
-    outSR: 4326,
-    pageSize: 2000,
-    savedAs: "usfs/wilderness/usfs_wilderness_national.geojson",
-    expectedFiles: ["usfs/wilderness/usfs_wilderness_national.geojson"],
-    sizeRangeMB: { min: 0.05, max: 200 },
-    featureRange: { min: 100, max: 10000 },
-    notes: "Small layer (~800 features). Download national, clip CO+UT in 5b via ST_Intersects.",
+    label: "USFS National Wilderness Areas (static shapefile, national)",
+    url: "https://data.fs.usda.gov/geodata/edw/edw_resources/shp/S_USA.Wilderness.zip",
+    savedAs: "usfs/wilderness/S_USA.Wilderness.zip",
+    expectedFiles: ["usfs/wilderness/S_USA.Wilderness.zip"],
+    sizeRangeMB: { min: 20, max: 30 },
+    notes: "USFS EDW static shapefile, national. Clip CO+UT in 5b.",
   },
   {
     kind: "arcgis_query",
@@ -157,3 +150,10 @@ export const SOURCES: Source[] = [
       "BIA American Indian/Alaska Native Land Area Representations — full national set; tribal lands span CO/UT borders unpredictably.",
   },
 ];
+
+// blm_sma was previously a separate ArcGIS source; the cached MapServer query
+// endpoint failed under load (HTTP 500 on bbox queries returning 449k features),
+// the BLM EGIS hub static download API does not generate files for cached
+// MapServer items, and PAD-US 4.0 already includes BLM Surface Management
+// polygons via the Mang_Name field. The surface_management_agency table is
+// derived from PAD-US in 5b instead.

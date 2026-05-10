@@ -4,6 +4,9 @@
 //   2. For each source: download (skipping if already present), then validate
 //      against sizeRangeMB / featureRange.
 //   3. Print a final summary table.
+//
+// Flags:
+//   --only=<id>[,<id>...]   only download the listed source IDs
 
 import path from "node:path";
 import fsp from "node:fs/promises";
@@ -28,6 +31,13 @@ interface RowResult {
   notes: string;
 }
 
+function parseOnlyFlag(): Set<string> | null {
+  const flag = process.argv.find((a) => a.startsWith("--only="));
+  if (!flag) return null;
+  const ids = flag.slice("--only=".length).split(",").map((s) => s.trim()).filter(Boolean);
+  return new Set(ids);
+}
+
 async function ingestArcGis(src: Extract<Source, { kind: "arcgis_query" }>): Promise<RowResult> {
   const dest = path.join(RAW_DIR, src.savedAs);
   await fsp.mkdir(path.dirname(dest), { recursive: true });
@@ -37,7 +47,7 @@ async function ingestArcGis(src: Extract<Source, { kind: "arcgis_query" }>): Pro
     if (st.size > 0) {
       process.stderr.write(`  [skip] ${dest} already exists (${formatBytes(st.size)})\n`);
       const features = await countOrParseGeojson(dest);
-      return verifyRanges(src, st.size, features);
+      return verifyRanges(src, st.size, features, []);
     }
   }
 
@@ -49,16 +59,25 @@ async function ingestArcGis(src: Extract<Source, { kind: "arcgis_query" }>): Pro
     outSR: src.outSR,
     pageSize: src.pageSize,
     label: src.id,
+    retryOn5xx: src.retryOn5xx,
+    retryCount: src.retryCount,
+    retryBackoffMs: src.retryBackoffMs,
+    continueOnPageFailure: src.continueOnPageFailure,
+    logFailedOffsetsPath: src.logFailedOffsetsPath,
+    secondPassFailedOffsets: src.secondPassFailedOffsets,
   });
 
   await fsp.writeFile(dest, JSON.stringify(fc));
   const bytes = await fileSize(dest);
-  return verifyRanges(src, bytes, fc.features.length);
+  return verifyRanges(src, bytes, fc.features.length, fc.failedOffsets);
 }
 
 async function ingestStatic(src: Extract<Source, { kind: "static_zip" | "static_geojson" }>): Promise<RowResult> {
   const dest = path.join(RAW_DIR, src.savedAs);
   await downloadFile(src.url, dest);
+
+  let features: number | null = null;
+  const noteParts: string[] = [];
 
   if (src.kind === "static_zip") {
     const extractDir = path.join(
@@ -66,25 +85,49 @@ async function ingestStatic(src: Extract<Source, { kind: "static_zip" | "static_
       path.basename(dest, path.extname(dest)),
     );
     process.stderr.write(`  unzip ${path.basename(dest)} -> ${extractDir}\n`);
-    await unzipTo(dest, extractDir);
-  }
+    const extracted = await unzipTo(dest, extractDir);
 
-  const bytes = await fileSize(dest);
-
-  // For static_geojson, try to count features. For zip, leave as null —
-  // we'll inspect after extraction in 5b.
-  let features: number | null = null;
-  if (src.kind === "static_geojson") {
+    // Detect shapefile-zip: any .shp inside the archive.
+    const shpFiles = extracted.filter((f) => /\.shp$/i.test(f));
+    if (shpFiles.length > 0) {
+      // Verify required sidecars for each .shp; missing any is fatal.
+      const required = [".shx", ".dbf", ".prj"] as const;
+      for (const shp of shpFiles) {
+        const base = shp.replace(/\.shp$/i, "");
+        for (const ext of required) {
+          // Sidecars may have any case on disk (e.g. .SHX from older zips).
+          const exists =
+            (await pathExists(base + ext)) ||
+            (await pathExists(base + ext.toUpperCase()));
+          if (!exists) {
+            throw new Error(`shapefile ${path.basename(shp)} missing required sidecar ${ext}`);
+          }
+        }
+      }
+      // Count features on the first .shp (we expect one per zip in our use case).
+      try {
+        features = await countShapefileFeatures(shpFiles[0]);
+      } catch (e) {
+        noteParts.push(
+          `feature count failed: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      }
+      noteParts.push(`shp=${path.basename(shpFiles[0])}`);
+    }
+    // Otherwise it's a gdb-zip or similar — leave features=null, count happens in 5b.
+  } else if (src.kind === "static_geojson") {
     features = await countOrParseGeojson(dest);
   }
 
-  return verifyStaticRanges(src, bytes, features);
+  const bytes = await fileSize(dest);
+  return verifyStaticRanges(src, bytes, features, noteParts);
 }
 
 function verifyRanges(
   src: Extract<Source, { kind: "arcgis_query" }>,
   bytes: number,
   features: number,
+  failedOffsets: number[],
 ): RowResult {
   const mb = bytesToMB(bytes);
   const overMax = mb > src.sizeRangeMB.max;
@@ -96,13 +139,16 @@ function verifyRanges(
   else if (underMin) notes.push(`size ${mb.toFixed(1)} MB < min ${src.sizeRangeMB.min}`);
   if (featOver) notes.push(`features ${features} > max ${src.featureRange.max}`);
   else if (featUnder) notes.push(`features ${features} < min ${src.featureRange.min}`);
-  // Exceeding the max bound is treated as failed per the user's spec
-  // ("abort and warn — probably means the bbox or filter didn't apply").
-  // Under-min stays a soft "warn" because that just means upstream has
-  // less than we estimated.
+  if (failedOffsets.length > 0) {
+    notes.push(
+      `${failedOffsets.length} page offset(s) still failed after second pass: [${failedOffsets.slice(0, 5).join(",")}${failedOffsets.length > 5 ? ",…" : ""}]`,
+    );
+  }
+  // Range-violations and a fully-empty paginate are failures. Failed offsets
+  // are surfaced as warnings — partial data is still useful.
   const status: "ok" | "warn" | "failed" = (overMax || featOver)
     ? "failed"
-    : (underMin || featUnder)
+    : (underMin || featUnder || failedOffsets.length > 0)
       ? "warn"
       : "ok";
   return { id: src.id, status, bytes, features, notes: notes.join("; ") };
@@ -112,11 +158,12 @@ function verifyStaticRanges(
   src: Extract<Source, { kind: "static_zip" | "static_geojson" }>,
   bytes: number,
   features: number | null,
+  extraNotes: string[],
 ): RowResult {
   const mb = bytesToMB(bytes);
   const overMax = mb > src.sizeRangeMB.max;
   const underMin = mb < src.sizeRangeMB.min;
-  const notes: string[] = [];
+  const notes: string[] = [...extraNotes];
   if (overMax) notes.push(`size ${mb.toFixed(1)} MB > max ${src.sizeRangeMB.max}`);
   else if (underMin) notes.push(`size ${mb.toFixed(1)} MB < min ${src.sizeRangeMB.min}`);
   const status: "ok" | "warn" | "failed" = overMax ? "failed" : underMin ? "warn" : "ok";
@@ -155,8 +202,65 @@ function printResults(results: RowResult[]): void {
   }
 }
 
+// Inventory-only check for sources not selected by --only: report on-disk state.
+async function inventoryOnly(src: Source): Promise<RowResult> {
+  const dest = path.join(RAW_DIR, src.savedAs);
+  if (!(await pathExists(dest))) {
+    return { id: src.id, status: "warn", bytes: 0, features: null, notes: "skipped (--only) and not on disk" };
+  }
+  const bytes = await fileSize(dest);
+  let features: number | null = null;
+  if (src.kind === "arcgis_query" || src.kind === "static_geojson") {
+    try {
+      features = await countOrParseGeojson(dest);
+    } catch {
+      // tolerate count failure on inventory
+    }
+  } else if (src.kind === "static_zip") {
+    // Try to find a .shp under the sibling extract dir for a feature count.
+    const extractDir = path.join(
+      path.dirname(dest),
+      path.basename(dest, path.extname(dest)),
+    );
+    try {
+      const entries = await fsp.readdir(extractDir, { recursive: true } as any) as string[];
+      const shp = entries.find((e) => /\.shp$/i.test(e));
+      if (shp) features = await countShapefileFeatures(path.join(extractDir, shp));
+    } catch {
+      // no extract dir or no shp: leave features null
+    }
+  }
+  return {
+    id: src.id,
+    status: "ok",
+    bytes,
+    features,
+    notes: "on-disk (skipped by --only)",
+  };
+}
+
 async function main(): Promise<void> {
-  console.log("Step 5a: download spatial ETL sources\n");
+  const onlyIds = parseOnlyFlag();
+  const targets = onlyIds
+    ? SOURCES.filter((s) => onlyIds.has(s.id))
+    : SOURCES;
+
+  if (onlyIds) {
+    const known = new Set(SOURCES.map((s) => s.id));
+    const unknown = [...onlyIds].filter((id) => !known.has(id as any));
+    if (unknown.length > 0) {
+      console.warn(
+        `[warn] --only references unknown source id(s): ${unknown.join(", ")} (will be skipped)`,
+      );
+    }
+    if (targets.length === 0) {
+      console.error("--only matched no sources. Exiting.");
+      process.exit(1);
+    }
+    console.log(`Step 5a: targeted download (--only=${[...onlyIds].join(",")})\n`);
+  } else {
+    console.log("Step 5a: download spatial ETL sources\n");
+  }
 
   console.log("Phase 1: reachability pre-flight\n");
   const checks = await runReachabilityCheck();
@@ -172,7 +276,14 @@ async function main(): Promise<void> {
   console.log("\nPhase 2: download + validate\n");
 
   const results: RowResult[] = [];
+  // Iterate ALL sources so the summary covers them; only download those in `targets`.
   for (const src of SOURCES) {
+    const isTarget = targets.includes(src);
+    if (!isTarget) {
+      const r = await inventoryOnly(src);
+      results.push(r);
+      continue;
+    }
     console.log(`\n--- ${src.id} :: ${src.label} ---`);
     try {
       const r =
