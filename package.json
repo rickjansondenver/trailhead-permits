@@ -10,7 +10,9 @@
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "typecheck": "tsc --noEmit",
-    "check:supabase": "tsx --env-file=.env.local scripts/check-supabase.ts"
+    "check:supabase": "tsx --env-file=.env.local scripts/check-supabase.ts",
+    "migrate": "tsx --env-file=.env.local scripts/migrate.ts",
+    "migrate:status": "tsx --env-file=.env.local scripts/migrate.ts --status"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",
