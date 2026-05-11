@@ -47,9 +47,9 @@ const TABLE_COLUMNS: Record<string, string[]> = {
 };
 
 const SPATIAL_COLUMNS: Array<{ table: string; column: string; type: string }> = [
-  { table: "padus",           column: "geom",       type: "MULTIPOLYGON" },
-  { table: "blm_sma",         column: "geom",       type: "MULTIPOLYGON" },
-  { table: "usfs_road_mvum",  column: "geom",       type: "MULTILINESTRING" },
+  { table: "padus",                     column: "geom",       type: "MULTIPOLYGON" },
+  { table: "surface_management_agency", column: "geom",       type: "MULTIPOLYGON" },
+  { table: "usfs_road_mvum",            column: "geom",       type: "MULTILINESTRING" },
   { table: "usfs_trail_mvum", column: "geom",       type: "MULTILINESTRING" },
   { table: "usfs_wilderness", column: "geom",       type: "MULTIPOLYGON" },
   { table: "tribal_lar",      column: "geom",       type: "MULTIPOLYGON" },
@@ -68,13 +68,13 @@ const EXPECTED_INDEXES = [
   "notifications_scheduled_idx",
   // 0003 — spatial layers
   "padus_geom_gix",
-  "blm_sma_geom_gix",
+  "surface_management_agency_geom_gix",
   "usfs_road_mvum_geom_gix",
   "usfs_trail_mvum_geom_gix",
   "usfs_wilderness_geom_gix",
   "tribal_lar_geom_gix",
   "poi_library_centerline_gix",
-  "poi_library_name_lower_idx",
+  "poi_library_name_lower_uidx",
 ];
 
 describe.skipIf(!hasDb)("database schema", () => {

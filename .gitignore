@@ -45,3 +45,5 @@ next-env.d.ts
 # spatial ETL data (raw downloads + intermediate processing artifacts)
 data/raw/
 data/processed/
+
+data/*.log
