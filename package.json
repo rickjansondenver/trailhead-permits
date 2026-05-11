@@ -14,12 +14,18 @@
     "migrate": "tsx --env-file=.env.local scripts/migrate.ts",
     "migrate:status": "tsx --env-file=.env.local scripts/migrate.ts --status",
     "etl:check": "tsx --env-file=.env.local scripts/etl/check-sources.ts",
-    "etl:download": "tsx --env-file=.env.local scripts/etl/download-all.ts"
+    "etl:download": "tsx --env-file=.env.local scripts/etl/download-all.ts",
+    "etl:load": "tsx --env-file=.env.local scripts/etl/load-all.ts",
+    "etl:load:only": "tsx --env-file=.env.local scripts/etl/load-all.ts --only=",
+    "etl:verify": "tsx --env-file=.env.local scripts/etl/verify.ts",
+    "seed:poi-library": "tsx --env-file=.env.local scripts/etl/seed-poi-library.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.105.4",
+    "@tmcw/togeojson": "^7.1.2",
+    "@xmldom/xmldom": "^0.9.10",
     "adm-zip": "^0.5.17",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

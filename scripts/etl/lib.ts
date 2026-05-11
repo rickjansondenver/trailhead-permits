@@ -147,41 +147,98 @@ export async function unzipTo(zipPath: string, destDir: string): Promise<string[
     .map((e) => path.join(destDir, e.entryName));
 }
 
+interface RunProcOpts {
+  /** Stream stdout/stderr through to the parent process in real time. */
+  stream?: boolean;
+  /** Extra env vars (merged onto process.env) — useful for libpq PGPASSWORD. */
+  env?: Record<string, string>;
+  /** When stream is true, redact these substrings from the printed command line. */
+  redact?: string[];
+  /**
+   * Cancellation signal. On abort, the child receives SIGTERM, escalating to
+   * SIGKILL after 5 s if still alive. The returned promise rejects with an
+   * error noting the cancellation.
+   */
+  signal?: AbortSignal;
+}
+
 /**
  * Run ogr2ogr with the given args (no shell). Logs the exact command.
  * Throws on non-zero exit.
  */
-export async function runOgr2Ogr(args: string[]): Promise<{ stdout: string; stderr: string }> {
-  return runProcess("ogr2ogr", args);
+export async function runOgr2Ogr(
+  args: string[],
+  opts: RunProcOpts = {},
+): Promise<{ stdout: string; stderr: string }> {
+  return runProcess("ogr2ogr", args, opts);
 }
 
 /**
  * Run ogrinfo with the given args (no shell). Logs the exact command.
  */
-export async function runOgrInfo(args: string[]): Promise<{ stdout: string; stderr: string }> {
-  return runProcess("ogrinfo", args);
+export async function runOgrInfo(
+  args: string[],
+  opts: RunProcOpts = {},
+): Promise<{ stdout: string; stderr: string }> {
+  return runProcess("ogrinfo", args, opts);
 }
 
 async function runProcess(
   cmd: string,
   args: string[],
+  opts: RunProcOpts = {},
 ): Promise<{ stdout: string; stderr: string }> {
-  const printable = `${cmd} ${args.map((a) => (/\s|"/.test(a) ? JSON.stringify(a) : a)).join(" ")}`;
+  let printable = `${cmd} ${args.map((a) => (/\s|"/.test(a) ? JSON.stringify(a) : a)).join(" ")}`;
+  for (const r of opts.redact ?? []) {
+    if (r) printable = printable.split(r).join("***");
+  }
   process.stderr.write(`  $ ${printable}\n`);
 
+  const env = opts.env ? { ...process.env, ...opts.env } : process.env;
+
   return await new Promise((resolve, reject) => {
-    const proc = spawn(cmd, args, { shell: false });
+    const proc = spawn(cmd, args, { shell: false, env });
     let stdout = "";
     let stderr = "";
+    let aborted = false;
+    let killTimer: NodeJS.Timeout | null = null;
+
+    const onAbort = () => {
+      aborted = true;
+      try { proc.kill("SIGTERM"); } catch { /* already gone */ }
+      killTimer = setTimeout(() => {
+        try { proc.kill("SIGKILL"); } catch { /* already gone */ }
+      }, 5000);
+      killTimer.unref();
+    };
+
+    if (opts.signal) {
+      if (opts.signal.aborted) {
+        onAbort();
+      } else {
+        opts.signal.addEventListener("abort", onAbort, { once: true });
+      }
+    }
+
     proc.stdout.on("data", (d: Buffer) => {
       stdout += d.toString();
+      if (opts.stream) process.stdout.write(d);
     });
     proc.stderr.on("data", (d: Buffer) => {
       stderr += d.toString();
+      if (opts.stream) process.stderr.write(d);
     });
-    proc.on("error", reject);
+    proc.on("error", (err) => {
+      if (killTimer) clearTimeout(killTimer);
+      if (opts.signal) opts.signal.removeEventListener("abort", onAbort);
+      reject(err);
+    });
     proc.on("close", (code) => {
-      if (code !== 0) {
+      if (killTimer) clearTimeout(killTimer);
+      if (opts.signal) opts.signal.removeEventListener("abort", onAbort);
+      if (aborted) {
+        reject(new Error(`${cmd} aborted (signal); exit code ${code}`));
+      } else if (code !== 0) {
         reject(new Error(`${cmd} exited ${code}\n${stderr}`));
       } else {
         resolve({ stdout, stderr });

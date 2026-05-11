@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1"
+     creator="trailhead-permits test fixture"
+     xmlns="http://www.topografix.com/GPX/1/1"
+     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+     xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
+  <metadata>
+    <name>Imogene Pass</name>
+    <desc>Telluride to Ouray via FSR 869; matches poi_library centerline.</desc>
+  </metadata>
+  <trk>
+    <name>Imogene Pass</name>
+    <trkseg>
+      <trkpt lat="37.937" lon="-107.812">
+        <ele>2667</ele>
+      </trkpt>
+      <trkpt lat="38.022" lon="-107.671">
+        <ele>2376</ele>
+      </trkpt>
+    </trkseg>
+  </trk>
+</gpx>
