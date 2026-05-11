@@ -1,0 +1,502 @@
+{
+  "_meta": {
+    "purpose": "Round 2 corridor rules registry (Telluride -> Moab) + 3 universal rules from build-plan-v1.md §3.2 that don't fire for the §6.4 trip but need to exist in the registry.",
+    "verification_status": "advisor-reviewed-not-field-verified. last_verified dates reflect the date the advisor reviewed the rule against published agency pages; they are NOT a substitute for the user clicking through the source_url and confirming the fee/deadline/contact still match today.",
+    "source_url_caveat": "County OHV ordinances are PDF-heavy and often poorly maintained on county websites; some entries here cite the parent agency page rather than the ordinance PDF when the PDF link rotted at the time of authoring.",
+    "decisions_applied": [
+      "Decision 4: roster/waiver/tread-lightly are emitted by engine post-pass, not as registry rules.",
+      "Decision 5: UT-OHV-NONRES-2026 and UT-OHV-EDUCATION-COURSE-ADULT include `vehicle_plated_street_legal: false` in their triggers to honor §3.2's street-legal-jeep exemption; they do NOT fire for the §6.4 trip's plated street-legal jeeps. CO-OHV-PERMIT-ALPINE-LOOP intentionally does NOT include this clause, matching §6.4's literal text that applies the sticker to plated street-legal jeeps in Alpine Loop counties (asymmetric with UT)."
+    ]
+  },
+  "version": "v2026Q2",
+  "rules": [
+    {
+      "id": "CO-OHV-PERMIT-ALPINE-LOOP",
+      "jurisdiction": "Colorado Parks & Wildlife (CPW) — OHV registration sticker (Alpine Loop counties)",
+      "agency_unit_code": "STATE-CO-CPW",
+      "kind": "permit",
+      "trigger": {
+        "all": [
+          { "state_in": ["CO"] },
+          {
+            "any_of": [
+              { "route_intersects_poi": "Imogene Pass" },
+              { "route_intersects_poi": "Ophir Pass" },
+              { "route_intersects_poi": "Black Bear Pass" },
+              { "route_intersects_poi": "Last Dollar Road" },
+              { "route_intersects_poi": "Rimrocker Trail" }
+            ]
+          }
+        ]
+      },
+      "action_template": "{N}× CO OHV Permit (sticker) — Alpine Loop / Imogene / Ophir / Last Dollar / Rimrocker CO portion",
+      "why": "Colorado statute and Alpine Loop county ordinances require OHV registration for vehicles using designated OHV trails. CPW issues stickers online; counties (San Miguel, Ouray, San Juan CO, Hinsdale) enforce. Per §6.4, the rule is applied here even to street-legal plated jeeps using these trails — verify against current CPW guidance.",
+      "multiplier_basis": "vehicles",
+      "fee_basis": "per_vehicle",
+      "fee_usd": 25.25,
+      "deadline_offset_days": -7,
+      "source_url": "https://cpw.state.co.us/buyapply/Pages/RecreationOHV.aspx",
+      "last_verified": "2026-05-11",
+      "optional": false,
+      "validity": "Apr 1 – Mar 31"
+    },
+    {
+      "id": "CO-OHV-COUNTY-LIABILITY-INSURANCE",
+      "jurisdiction": "Alpine Loop county ordinances (San Miguel, Ouray, San Juan CO, Hinsdale CO)",
+      "agency_unit_code": "COUNTY-CO-SAN-MIGUEL",
+      "kind": "permit",
+      "trigger": {
+        "all": [
+          { "state_in": ["CO"] },
+          {
+            "any_of": [
+              { "route_intersects_poi": "Imogene Pass" },
+              { "route_intersects_poi": "Ophir Pass" },
+              { "route_intersects_poi": "Black Bear Pass" },
+              { "route_intersects_poi": "Last Dollar Road" }
+            ]
+          }
+        ]
+      },
+      "action_template": "{N}× Driver's license + CO OHV liability insurance verification per vehicle (Alpine Loop county ordinance)",
+      "why": "San Miguel / Ouray / San Juan CO / Hinsdale county ordinances require each OHV operator on Alpine Loop trails to carry a valid driver's license and proof of liability insurance. Counties enforce via spot checks. Source linked to CPW Alpine Loop info; the underlying county ordinance PDFs are inconsistently published.",
+      "multiplier_basis": "vehicles",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": 0,
+      "source_url": "https://cpw.state.co.us/thingstodo/Pages/AlpineLoop.aspx",
+      "last_verified": "2026-05-11",
+      "optional": false
+    },
+    {
+      "id": "UT-OHV-NONRES-2026",
+      "jurisdiction": "Utah Division of Outdoor Recreation — OHV non-resident permit",
+      "agency_unit_code": "STATE-UT-OHV",
+      "kind": "permit",
+      "trigger": {
+        "all": [
+          { "state_in": ["UT"] },
+          { "rider_residency": "non_UT" },
+          { "vehicle_plated_street_legal": false }
+        ]
+      },
+      "action_template": "{N}× UT Non-Resident OHV Permit",
+      "why": "Utah requires a non-resident OHV permit for non-Utah-residents operating OHVs on Utah public lands. §3.2 exempts street-legal full-size jeeps from this requirement (Decision 5); the rule's trigger therefore requires vehicle_plated_street_legal=false. The §6.4 build-plan author applied this rule to plated jeeps citing Moab FO informal interpretation; we follow §3.2's statute-literal exemption instead. Revisit if Moab FO publishes formal guidance.",
+      "multiplier_basis": "vehicles",
+      "fee_basis": "per_vehicle",
+      "fee_usd": 30,
+      "deadline_offset_days": -21,
+      "source_url": "https://stateparks.utah.gov/activities/atv-ohv/non-resident-permit/",
+      "last_verified": "2026-05-11",
+      "optional": false,
+      "exemptions": ["street_legal_full_size_jeeps"]
+    },
+    {
+      "id": "UT-OHV-EDUCATION-COURSE-ADULT",
+      "jurisdiction": "Utah Division of Outdoor Recreation — OHV education course (operators 18+)",
+      "agency_unit_code": "STATE-UT-OHV",
+      "kind": "permit",
+      "trigger": {
+        "all": [
+          { "state_in": ["UT"] },
+          { "rider_residency": "non_UT" },
+          { "vehicle_plated_street_legal": false }
+        ]
+      },
+      "action_template": "{N}× UT OHV Education Course completion (adult operators 18+)",
+      "why": "Utah's OHV education requirement applies to all non-resident operators per UDOR. Same Decision 5 logic as UT-OHV-NONRES-2026 — does not fire for plated street-legal jeeps.",
+      "multiplier_basis": "people",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": -21,
+      "source_url": "https://stateparks.utah.gov/activities/atv-ohv/education/",
+      "last_verified": "2026-05-11",
+      "optional": false
+    },
+    {
+      "id": "BLM-MOAB-FO-COURTESY-CONSULT",
+      "jurisdiction": "BLM Moab Field Office (organized group consultation)",
+      "agency_unit_code": "BLM-MOAB-FO",
+      "kind": "courtesy",
+      "trigger": {
+        "all": [
+          { "organized": true },
+          { "commercial": false },
+          { "vehicle_count_lt": 25 },
+          { "route_intersects_unit": "BLM-MOAB-FO" }
+        ]
+      },
+      "action_template": "BLM Moab FO organized group consultation (via RAPTOR or office phone)",
+      "why": "Sub-25-vehicle non-commercial organized groups do not trigger the BLM SRP requirement under 43 CFR 2932, but BLM Moab FO requests a courtesy consultation so they can advise on closures, route conditions, and group separation expectations.",
+      "multiplier_basis": "flat",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": -60,
+      "source_url": "https://www.blm.gov/office/moab-field-office",
+      "last_verified": "2026-05-11",
+      "optional": false
+    },
+    {
+      "id": "BLM-UNCOMPAHGRE-FO-COURTESY-NOTIFICATION",
+      "jurisdiction": "BLM Uncompahgre Field Office (organized group courtesy notification)",
+      "agency_unit_code": "BLM-UNCOMPAHGRE-FO",
+      "kind": "courtesy",
+      "trigger": {
+        "all": [
+          { "organized": true },
+          { "commercial": false },
+          { "vehicle_count_lt": 25 },
+          { "route_intersects_unit": "BLM-UNCOMPAHGRE-FO" }
+        ]
+      },
+      "action_template": "BLM Uncompahgre FO organized group courtesy notification (RAPTOR or Montrose office)",
+      "why": "BLM Uncompahgre FO requests notification for organized groups crossing FO lands so they can flag closures, raptor-nesting restrictions, or other temporary route status changes.",
+      "multiplier_basis": "flat",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": -30,
+      "source_url": "https://www.blm.gov/office/uncompahgre-field-office",
+      "last_verified": "2026-05-11",
+      "optional": false
+    },
+    {
+      "id": "BLM-GRAND-JCT-FO-COURTESY-NOTIFICATION",
+      "jurisdiction": "BLM Grand Junction Field Office (organized group courtesy notification)",
+      "agency_unit_code": "BLM-GRAND-JCT-FO",
+      "kind": "courtesy",
+      "trigger": {
+        "all": [
+          { "organized": true },
+          { "commercial": false },
+          { "vehicle_count_lt": 25 },
+          { "route_intersects_unit": "BLM-GRAND-JCT-FO" }
+        ]
+      },
+      "action_template": "BLM Grand Junction FO organized group courtesy notification",
+      "why": "Rimrocker Trail's middle section crosses BLM Grand Junction FO; FO requests notification for organized groups for the same reasons as Moab/Uncompahgre.",
+      "multiplier_basis": "flat",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": -30,
+      "source_url": "https://www.blm.gov/office/grand-junction-field-office",
+      "last_verified": "2026-05-11",
+      "optional": false
+    },
+    {
+      "id": "USFS-GMUG-COURTESY-NOTIFICATION",
+      "jurisdiction": "USFS Grand Mesa, Uncompahgre, and Gunnison NFs (GMUG) — sub-75 organized group courtesy",
+      "agency_unit_code": "USFS-R02-GMUG",
+      "kind": "courtesy",
+      "trigger": {
+        "all": [
+          { "organized": true },
+          { "people_count_lt": 75 },
+          { "route_intersects_unit": "USFS-R02-GMUG" }
+        ]
+      },
+      "action_template": "USFS GMUG (Norwood / Ouray RD) organized group courtesy notification",
+      "why": "USFS noncommercial groups <75 participants do not require FS-2700-3b under 36 CFR 251.51, but GMUG asks for courtesy notification to coordinate around their patrols and any temporary closures.",
+      "multiplier_basis": "flat",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": -30,
+      "source_url": "https://www.fs.usda.gov/main/gmug/home",
+      "last_verified": "2026-05-11",
+      "optional": false
+    },
+    {
+      "id": "USFS-MTI-LASAL-COURTESY-NOTIFICATION",
+      "jurisdiction": "USFS Manti-La Sal NF (Moab RD) — sub-75 organized group courtesy",
+      "agency_unit_code": "USFS-R04-MTI-LASAL",
+      "kind": "courtesy",
+      "trigger": {
+        "all": [
+          { "organized": true },
+          { "people_count_lt": 75 },
+          { "route_intersects_unit": "USFS-R04-MTI-LASAL" }
+        ]
+      },
+      "action_template": "USFS Manti-La Sal NF (Moab RD) organized group courtesy notification",
+      "why": "Same sub-75 logic as USFS-GMUG; Manti-La Sal's Moab RD covers the western (UT) end of Rimrocker.",
+      "multiplier_basis": "flat",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": -30,
+      "source_url": "https://www.fs.usda.gov/main/mantilasal/home",
+      "last_verified": "2026-05-11",
+      "optional": false
+    },
+    {
+      "id": "USFS-SJN-COURTESY-NOTIFICATION",
+      "jurisdiction": "USFS San Juan NF — sub-75 organized group courtesy",
+      "agency_unit_code": "USFS-R02-SJN",
+      "kind": "courtesy",
+      "trigger": {
+        "all": [
+          { "organized": true },
+          { "people_count_lt": 75 },
+          { "route_intersects_unit": "USFS-R02-SJN" }
+        ]
+      },
+      "action_template": "USFS San Juan NF (Columbine RD) organized group courtesy notification",
+      "why": "Ophir Pass crosses San Juan NF (Columbine RD); same sub-75 courtesy notification logic as GMUG / Manti-La Sal. Not surfaced as a §6.4 matrix row but is in §6.3's segment list.",
+      "multiplier_basis": "flat",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": -30,
+      "source_url": "https://www.fs.usda.gov/main/sanjuan/home",
+      "last_verified": "2026-05-11",
+      "optional": false
+    },
+    {
+      "id": "COUNTY-CO-SAN-MIGUEL-SHERIFF-NOTIFICATION",
+      "jurisdiction": "San Miguel County, CO Sheriff's Office",
+      "agency_unit_code": "COUNTY-CO-SAN-MIGUEL",
+      "kind": "advisory",
+      "trigger": {
+        "all": [
+          { "organized": true },
+          { "route_intersects_unit": "COUNTY-CO-SAN-MIGUEL" }
+        ]
+      },
+      "action_template": "San Miguel County (CO) Sheriff notification — Telluride dispatch / Imogene SAR coordination",
+      "why": "San Miguel County SAR runs the volunteer rescue operation for Imogene Pass and surrounding alpine terrain. Pre-trip courtesy notification to Telluride dispatch lets SAR know an organized group is on the route in case of incident.",
+      "multiplier_basis": "flat",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": -7,
+      "source_url": "https://www.sanmiguelcountyco.gov/154/Sheriffs-Office",
+      "last_verified": "2026-05-11",
+      "optional": false
+    },
+    {
+      "id": "COUNTY-UT-GRAND-SHERIFF-NOTIFICATION",
+      "jurisdiction": "Grand County, UT Sheriff's Office",
+      "agency_unit_code": "COUNTY-UT-GRAND",
+      "kind": "advisory",
+      "trigger": {
+        "all": [
+          { "organized": true },
+          { "route_intersects_unit": "COUNTY-UT-GRAND" }
+        ]
+      },
+      "action_template": "Grand County (UT) Sheriff notification — Moab-area SAR coordination",
+      "why": "Grand County (UT) Sheriff covers Moab-area SAR. Pre-trip notification is standard practice for organized OHV groups operating on Rimrocker / La Sal Loop / nearby corridors.",
+      "multiplier_basis": "flat",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": -7,
+      "source_url": "https://www.grandcountyutah.net/91/Sheriff",
+      "last_verified": "2026-05-11",
+      "optional": false
+    },
+    {
+      "id": "VEHICLE-INSURANCE-CARD-REMINDER",
+      "jurisdiction": "Colorado / Utah motor vehicle statute",
+      "agency_unit_code": null,
+      "kind": "advisory",
+      "trigger": {
+        "state_in": ["CO", "UT"]
+      },
+      "action_template": "{N}× Vehicle insurance card on hand for each vehicle (CO/UT statute)",
+      "why": "Both CO and UT require proof of liability insurance to be carried in the vehicle. Verify each vehicle has a current card the day before departure.",
+      "multiplier_basis": "vehicles",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": -1,
+      "source_url": "https://dmv.colorado.gov/insurance",
+      "last_verified": "2026-05-11",
+      "optional": false
+    },
+    {
+      "id": "NPS-CANY-WHITE-RIM-DAY",
+      "jurisdiction": "NPS Canyonlands National Park — White Rim Day-Use",
+      "agency_unit_code": "NPS-CANY",
+      "kind": "permit",
+      "trigger": {
+        "all": [
+          { "route_intersects_poi": "White Rim Road" }
+        ]
+      },
+      "action_template": "{N}× Canyonlands NP White Rim Day-Use permit (Recreation.gov self-issued)",
+      "why": "White Rim Day-Use permits are required for all day-use vehicles on the White Rim Road. Quota: 50/day. Self-issued via Recreation.gov within 24h of trip. Park entry ($30/vehicle) is a separate charge not included in the permit fee.",
+      "multiplier_basis": "vehicles",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": -1,
+      "source_url": "https://www.nps.gov/cany/planyourvisit/whiterim.htm",
+      "last_verified": "2026-05-11",
+      "optional": true,
+      "daily_quota": 50,
+      "max_vehicles_traveling_together": 3,
+      "advance_window_hours": 24
+    },
+    {
+      "id": "K-K-COI-RECOMMENDATION",
+      "jurisdiction": "K&K Insurance / event coverage (commercial recommendation)",
+      "agency_unit_code": null,
+      "kind": "advisory",
+      "trigger": {
+        "organized": true
+      },
+      "action_template": "K&K Insurance event coverage COI (recommended for organized OHV groups; typically $300–$700)",
+      "why": "K&K Insurance writes single-event general-liability COIs for organized recreational groups. Not legally required, but recommended for any organized run — protects the group leader and satisfies BLM SRP COI requirements if the trip ever escalates to ≥25 vehicles.",
+      "multiplier_basis": "flat",
+      "fee_basis": "varies",
+      "fee_usd": null,
+      "deadline_offset_days": -30,
+      "source_url": "https://www.kandkinsurance.com/sites/eventcoverage/",
+      "last_verified": "2026-05-11",
+      "optional": true
+    },
+    {
+      "id": "NPS-WHITE-RIM-GROUP-SEPARATION",
+      "jurisdiction": "NPS Canyonlands NP — group separation rule",
+      "agency_unit_code": "NPS-CANY",
+      "kind": "permit",
+      "trigger": {
+        "all": [
+          { "route_intersects_poi": "White Rim Road" },
+          { "vehicle_count_gte": 4 }
+        ]
+      },
+      "action_template": "Group separation plan — Canyonlands NP rule: max 3 vehicles traveling together, separation 30 min / 0.5 mi for larger groups",
+      "why": "Canyonlands NP rule for White Rim Day-Use: groups >3 vehicles must split with ≥30min or ≥0.5mi separation. Encode this as a written plan before the trip.",
+      "multiplier_basis": "flat",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": 0,
+      "source_url": "https://www.nps.gov/cany/planyourvisit/whiterim.htm",
+      "last_verified": "2026-05-11",
+      "optional": false
+    },
+    {
+      "id": "BLM-MOAB-FO-GROUP-SEPARATION-BP",
+      "jurisdiction": "BLM Moab Field Office — group separation best practice",
+      "agency_unit_code": "BLM-MOAB-FO",
+      "kind": "advisory",
+      "trigger": {
+        "all": [
+          { "organized": true },
+          { "route_intersects_unit": "BLM-MOAB-FO" }
+        ]
+      },
+      "action_template": "Group separation discipline plan (BLM Moab FO best practice for organized OHV groups)",
+      "why": "BLM Moab FO doesn't mandate group separation for sub-25-vehicle organized runs, but their published best-practice guidance asks groups to travel in sub-groups of ≤6 vehicles with visual or radio separation. Document a written plan before departure.",
+      "multiplier_basis": "flat",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": 0,
+      "source_url": "https://www.blm.gov/office/moab-field-office",
+      "last_verified": "2026-05-11",
+      "optional": false
+    },
+    {
+      "id": "TRIBAL-HARD-LOCKOUT",
+      "jurisdiction": "Federal / tribal sovereignty law",
+      "agency_unit_code": null,
+      "kind": "lockout",
+      "trigger": {
+        "route_intersects_tribal_land": true
+      },
+      "action_template": "STOP: Route crosses tribal land. Tribal permits required. Contact the relevant tribal authority directly before proceeding.",
+      "why": "Federal and tribal sovereignty law requires tribe-specific permit and access agreements for travel across tribal lands. No agency above the tribe can substitute; contact the tribe directly. Treat the matrix as advisory only when this rule fires.",
+      "multiplier_basis": "flat",
+      "fee_basis": "varies",
+      "fee_usd": null,
+      "deadline_offset_days": -90,
+      "source_url": "https://www.bia.gov/",
+      "last_verified": "2026-05-11",
+      "optional": false,
+      "ui_treatment": "red_full_screen_block",
+      "no_form_offered": true
+    },
+    {
+      "id": "BLM-MOAB-FO-ORG-GROUP-V2",
+      "jurisdiction": "BLM Moab Field Office — Special Recreation Permit (organized group ≥25 vehicles, commercial, competitive, or fee-charged)",
+      "agency_unit_code": "BLM-MOAB-FO",
+      "kind": "permit",
+      "trigger": {
+        "all": [
+          { "agency": "BLM" },
+          { "field_office": "MOAB" },
+          {
+            "any_of": [
+              { "vehicle_count_gte": 25 },
+              { "commercial": true },
+              { "competitive": true },
+              { "fee_charged_to_participants": true },
+              { "participants_plus_spectators_gte": 75 },
+              { "primary_purpose_sale_of_goods_services": true }
+            ]
+          }
+        ]
+      },
+      "action_template": "BLM Moab FO Special Recreation Permit — submit via RAPTOR (permits.blm.gov/raptor)",
+      "why": "43 CFR 2932 SRP threshold: organized groups ≥25 vehicles, OR commercial / competitive / fee-charged use, OR ≥75 participants+spectators, OR primary purpose is sale of goods/services. Below all of these triggers, no SRP — but BLM Moab FO still asks for a courtesy consultation (see BLM-MOAB-FO-COURTESY-CONSULT).",
+      "multiplier_basis": "flat",
+      "fee_basis": "flat",
+      "fee_usd": 130,
+      "deadline_offset_days": -180,
+      "source_url": "https://www.blm.gov/programs/recreation/permits-and-fees",
+      "last_verified": "2026-05-11",
+      "optional": false,
+      "min_fee_usd": 130,
+      "coi_required": true,
+      "coi_min_general_liability_usd": 1000000,
+      "additional_insured": "United States of America, BLM",
+      "post_use_report_required": true,
+      "explore_act_title_iii": true,
+      "title_iii_category": "Organized Group Activity / Event"
+    },
+    {
+      "id": "USFS-NONCOMM-GROUP-75",
+      "jurisdiction": "USFS — noncommercial group special use authorization (FS-2700-3b) for groups ≥75 participants",
+      "agency_unit_code": null,
+      "kind": "permit",
+      "trigger": {
+        "all": [
+          { "agency": "USFS" },
+          { "participants_plus_spectators_gte": 75 }
+        ]
+      },
+      "action_template": "USFS Noncommercial Group Special Use Authorization (FS-2700-3b) — required for groups ≥75 participants",
+      "why": "36 CFR 251.51 threshold: noncommercial group use of NF lands requires a written authorization when the gathering exceeds 75 people. Form FS-2700-3b. Issued at no cost. Bonding and reg-mandated insurance NOT required (this is the noncommercial path).",
+      "multiplier_basis": "flat",
+      "fee_basis": "none",
+      "fee_usd": null,
+      "deadline_offset_days": -60,
+      "source_url": "https://www.fs.usda.gov/managing-land/special-uses",
+      "last_verified": "2026-05-11",
+      "optional": false,
+      "regulation": "36 CFR 251.51",
+      "form": "FS-2700-3b",
+      "bonding_required": false,
+      "insurance_required_by_reg": false
+    },
+    {
+      "id": "CA-AB-232-NONRES-PERMIT",
+      "jurisdiction": "California — Non-Resident OHV Permit (AB 232 reciprocity reversal)",
+      "agency_unit_code": null,
+      "kind": "permit",
+      "trigger": {
+        "all": [
+          { "operates_on_ca_public_lands": true },
+          { "vehicle_ohv_only": false },
+          { "rider_residency": "non_CA" }
+        ]
+      },
+      "action_template": "{N}× CA Non-Resident OHV Permit (AB 232)",
+      "why": "California Assembly Bill 232 reversed CA's OHV reciprocity with other states. Non-CA-resident OHV operators using street-legal vehicles on CA public OHV lands now require a CA Non-Resident OHV Permit. $30/vehicle, valid for the calendar year. Does not fire for trips that don't enter CA.",
+      "multiplier_basis": "vehicles",
+      "fee_basis": "per_vehicle",
+      "fee_usd": 30,
+      "deadline_offset_days": -7,
+      "source_url": "https://ohv.parks.ca.gov/",
+      "last_verified": "2026-05-11",
+      "optional": false,
+      "validity": "calendar_year",
+      "rationale": "AB 232 reversed CA's prior reciprocity with other states' OHV stickers."
+    }
+  ]
+}

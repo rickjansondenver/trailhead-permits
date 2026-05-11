@@ -1,0 +1,14 @@
+{
+  "_meta": {
+    "purpose": "Shim mapping POI names to counties they cross. Used because SMA has no county granularity and agency_units rows have no geometry. Engine consults this when a county-targeted rule's trigger needs to know which counties the route enters.",
+    "scope": "Telluride -> Moab corridor only. Not exhaustive.",
+    "behavior": "If no POI on the route has an entry, county-targeted rules don't fire. If a county-targeted rule references a county not in agency_units (e.g. COUNTY-CO-SAN-JUAN), the engine emits a coverage_gap rather than crashing.",
+    "remove_when": "scripts/etl/load-tiger-counties.ts ships AND a spatial county-resolver replaces this lookup."
+  },
+  "Imogene Pass": ["COUNTY-CO-SAN-MIGUEL", "COUNTY-CO-OURAY"],
+  "Ophir Pass": ["COUNTY-CO-SAN-MIGUEL", "COUNTY-CO-SAN-JUAN"],
+  "Black Bear Pass": ["COUNTY-CO-SAN-MIGUEL"],
+  "Last Dollar Road": ["COUNTY-CO-SAN-MIGUEL"],
+  "Rimrocker Trail": ["COUNTY-CO-MONTROSE", "COUNTY-UT-GRAND", "COUNTY-UT-SAN-JUAN"],
+  "White Rim Road": ["COUNTY-UT-GRAND"]
+}

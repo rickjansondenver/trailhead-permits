@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1"
+     creator="trailhead-permits test fixture"
+     xmlns="http://www.topografix.com/GPX/1/1"
+     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+     xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
+  <metadata>
+    <name>Telluride to Moab corridor (build-plan-v1 §6.1)</name>
+    <desc>Synthesized from poi_library centerlines (Imogene, Ophir, Last Dollar, Rimrocker) plus hand-placed connector waypoints. Each &lt;trk&gt; below corresponds to one §6.3 segment; the parser merges them in document order. Lat/lon precision: ~11cm.</desc>
+  </metadata>
+
+  <!-- §6.3 segment 1: Telluride town streets / CO-145 (CITY of Telluride + CDOT) -->
+  <trk>
+    <name>Telluride town streets</name>
+    <trkseg>
+      <trkpt lat="37.937500" lon="-107.812300"/>
+      <trkpt lat="37.937000" lon="-107.812000"/>
+    </trkseg>
+  </trk>
+
+  <!-- §6.3 segment 2: Imogene Pass — USFS GMUG (Uncompahgre NF, Norwood/Ouray RD) -->
+  <!-- Matches poi_library "Imogene Pass" centerline endpoints; mid-summit waypoint added -->
+  <trk>
+    <name>Imogene Pass (FSR 869, Telluride → summit → Ouray)</name>
+    <trkseg>
+      <trkpt lat="37.937000" lon="-107.812000"/>
+      <trkpt lat="37.970000" lon="-107.770000"/>
+      <trkpt lat="38.022000" lon="-107.671000"/>
+    </trkseg>
+  </trk>
+
+  <!-- §6.3 segment 3: US-550 south from Ouray (CDOT) — briefly San Juan County CO -->
+  <trk>
+    <name>US-550 Ouray → Ophir east trailhead</name>
+    <trkseg>
+      <trkpt lat="38.022000" lon="-107.671000"/>
+      <trkpt lat="37.950000" lon="-107.690000"/>
+      <trkpt lat="37.864000" lon="-107.683000"/>
+    </trkseg>
+  </trk>
+
+  <!-- §6.3 segment 4: Ophir Pass — USFS GMUG / San Juan NF (FSR 630) -->
+  <!-- Matches poi_library "Ophir Pass" centerline endpoints -->
+  <trk>
+    <name>Ophir Pass (east → summit → west)</name>
+    <trkseg>
+      <trkpt lat="37.864000" lon="-107.683000"/>
+      <trkpt lat="37.852000" lon="-107.760000"/>
+      <trkpt lat="37.838000" lon="-107.814000"/>
+    </trkseg>
+  </trk>
+
+  <!-- §6.3 segment 5: CO-145 north from Ophir to Sawpit / Last Dollar trailhead -->
+  <trk>
+    <name>CO-145 Ophir → Sawpit / Last Dollar south end</name>
+    <trkseg>
+      <trkpt lat="37.838000" lon="-107.814000"/>
+      <trkpt lat="37.900000" lon="-107.860000"/>
+      <trkpt lat="37.964000" lon="-107.892000"/>
+    </trkseg>
+  </trk>
+
+  <!-- §6.3 segment 6: Last Dollar Road (CR 58P) — San Miguel County / BLM Uncompahgre FO -->
+  <!-- Matches poi_library "Last Dollar Road" centerline endpoints -->
+  <trk>
+    <name>Last Dollar Road (Sawpit → Ridgway)</name>
+    <trkseg>
+      <trkpt lat="37.964000" lon="-107.892000"/>
+      <trkpt lat="38.020000" lon="-107.897000"/>
+      <trkpt lat="38.067000" lon="-107.901000"/>
+    </trkseg>
+  </trk>
+
+  <!-- §6.3 connector: Ridgway → Montrose area → Rimrocker east trailhead -->
+  <trk>
+    <name>Ridgway → Naturita/Montrose → Rimrocker east TH</name>
+    <trkseg>
+      <trkpt lat="38.067000" lon="-107.901000"/>
+      <trkpt lat="38.300000" lon="-107.960000"/>
+      <trkpt lat="38.428000" lon="-108.022000"/>
+    </trkseg>
+  </trk>
+
+  <!-- §6.3 segment 7-9: Rimrocker Trail east → middle → west (multi-FO corridor) -->
+  <!-- Segment 7 east: BLM Uncompahgre + Montrose County -->
+  <!-- Segment 8 middle: BLM Grand Junction + USFS GMUG (Paonia RD) -->
+  <!-- Segment 9 west: BLM Moab + USFS Manti-La Sal (Moab RD) -->
+  <!-- Coords match the 6-point poi_library "Rimrocker Trail" centerline -->
+  <trk>
+    <name>Rimrocker Trail (Shavano TH CO → Moab UT)</name>
+    <trkseg>
+      <trkpt lat="38.428000" lon="-108.022000"/>
+      <trkpt lat="38.351000" lon="-108.522000"/>
+      <trkpt lat="38.367000" lon="-108.755000"/>
+      <trkpt lat="38.490000" lon="-109.235000"/>
+      <trkpt lat="38.547000" lon="-109.422000"/>
+      <trkpt lat="38.573000" lon="-109.549000"/>
+    </trkseg>
+  </trk>
+
+  <!-- §6.3 segment 11: Moab town arrival (UDOT + Grand County UT) -->
+  <trk>
+    <name>Moab town arrival</name>
+    <trkseg>
+      <trkpt lat="38.573000" lon="-109.549000"/>
+      <trkpt lat="38.573000" lon="-109.549800"/>
+    </trkseg>
+  </trk>
+</gpx>

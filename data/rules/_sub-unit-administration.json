@@ -1,0 +1,243 @@
+{
+  "_meta": {
+    "purpose": "Shim mapping PAD-US polygon unit_nm values back to the agency_units.code of their administering BLM Field Office, USFS Forest, or NPS Park/Monument. Two kinds of entries: (1) primary mappings — FO/forest/park names that PAD-US labels directly (e.g. 'Moab Field Office' -> BLM-MOAB-FO), and (2) sub-designations — Wilderness Study Areas, ACECs, NCAs, Wilderness Areas, National Monuments, Recreation Areas, Roadless Areas that PAD-US labels by their designation name rather than their parent admin unit.",
+    "scope": "Corridor-only (Telluride -> Moab + adjacent 4-corners coverage). Not exhaustive — corridor routes that traverse uncovered sub-designations will emit a coverage_gap.",
+    "authoritative_sources": "Each entry's source_url cites the administering agency's official page for the polygon. Where the sub-designation spans multiple FOs (e.g., Dominguez/Escalante NCA spans Uncompahgre + Grand Junction FOs), administered_by lists all of them; the engine treats the route as intersecting every listed admin code.",
+    "remove_when": "BLM publishes authoritative sub-unit administration data OR a spatial taxonomy is built that resolves this without hand-curation.",
+    "shim_key_authoring_rule": "shim padus_unit_nm keys MUST match PAD-US unit_nm strings verbatim — copy from scripts/etl/_unit-nm-probe.ts output, NOT from agency website documentation. PAD-US standardizes 'Mount', 'National Forest', etc.; agency pages often abbreviate ('Mt.', 'NF'). Mismatched keys silently fail to match and produce spurious coverage_gaps.",
+    "deliberately_uncovered": [
+      {
+        "padus_unit_nm": "Mill Creek Canyon Area of Critical Environmental Concern",
+        "reason": "Mill Creek Canyon WSA page on BLM does not confirm an overlapping/co-located ACEC designation. The ACEC may be admin'd by Moab FO based on location, but no single authoritative URL names the ACEC's administering FO unambiguously."
+      },
+      {
+        "padus_unit_nm": "Tabeguache Creek Segment 1",
+        "reason": "Generic BLM river-segment polygon. Criteria (a) excludes 'Segment N' river polygons unless BLM's Wild & Scenic Rivers listing authoritatively attributes the segment to a specific FO; that listing was not located within Round 2.1 scope."
+      },
+      {
+        "padus_unit_nm": "Tabeguache Creek Segment 2",
+        "reason": "Generic BLM river-segment polygon. Same as Tabeguache Creek Segment 1."
+      },
+      {
+        "padus_unit_nm": "San Miguel River Segment 5",
+        "reason": "Generic BLM river-segment polygon. No authoritative single-URL FO attribution located."
+      },
+      {
+        "padus_unit_nm": "San Miguel River Segment 6",
+        "reason": "Generic BLM river-segment polygon. No authoritative single-URL FO attribution located."
+      },
+      {
+        "padus_unit_nm": "Lower Dolores River",
+        "reason": "Generic BLM river-segment polygon (likely Wild & Scenic Rivers candidate corridor). Multiple BLM FOs (Tres Rios, Uncompahgre, Grand Junction, Moab) abut the Dolores; no authoritative single-URL attribution for THIS polygon located within Round 2.1 scope."
+      },
+      {
+        "padus_unit_nm": "Dolores River Segment 2",
+        "reason": "Generic BLM river-segment polygon. Same as Lower Dolores River."
+      },
+      {
+        "padus_unit_nm": "Mineral Creek",
+        "reason": "Generic BLM creek polygon, no authoritative single-URL FO attribution located."
+      },
+      {
+        "padus_unit_nm": "San Miguel Roadless Area",
+        "reason": "Geographic location (San Miguel County) strongly suggests USFS-R02-GMUG (Uncompahgre NF / Norwood RD), but no single authoritative URL on fs.usda.gov names the specific roadless area's parent forest unambiguously. GMUG roadless inventory PDF (stelprdb5057902 family) is a graphical map without textual roadless area listings. Discipline prohibits guessing; would benefit from accessing the Colorado Roadless Rule FEIS textual annex."
+      },
+      {
+        "padus_unit_nm": "Gunnison Field Office",
+        "reason": "Would require seeding a new agency_units row (BLM-GUNNISON-FO). Out of scope for Round 2.1 per the hard stop forbidding agency_units modifications. Re-evaluate in a future round that adds Gunnison FO seed data."
+      }
+    ]
+  },
+  "entries": [
+    {
+      "padus_unit_nm": "Moab Field Office",
+      "administered_by": ["BLM-MOAB-FO"],
+      "source_url": "https://www.blm.gov/office/moab-field-office",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Uncompahgre Field Office",
+      "administered_by": ["BLM-UNCOMPAHGRE-FO"],
+      "source_url": "https://www.blm.gov/office/uncompahgre-field-office",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Grand Junction Field Office",
+      "administered_by": ["BLM-GRAND-JCT-FO"],
+      "source_url": "https://www.blm.gov/office/grand-junction-field-office",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Mcinnis Canyons National Conservation Area",
+      "administered_by": ["BLM-GRAND-JCT-FO"],
+      "source_url": "https://www.blm.gov/visit/mcinnis-canyons-nca",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Black Ridge Canyons Wilderness Area",
+      "administered_by": ["BLM-GRAND-JCT-FO", "BLM-MOAB-FO"],
+      "source_url": "https://www.blm.gov/visit/black-ridge-canyons-wilderness",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Dominguez/Escalante National Conservation Area",
+      "administered_by": ["BLM-UNCOMPAHGRE-FO", "BLM-GRAND-JCT-FO"],
+      "source_url": "https://www.blm.gov/visit/dominguez-escalante",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Dominguez Canyon Wilderness Area",
+      "administered_by": ["BLM-UNCOMPAHGRE-FO", "BLM-GRAND-JCT-FO"],
+      "source_url": "https://www.blm.gov/visit/dominguez-canyon-wilderness",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Gunnison Gorge National Conservation Area",
+      "administered_by": ["BLM-UNCOMPAHGRE-FO"],
+      "source_url": "https://www.blm.gov/visit/gunnison-gorge-nca",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Gunnison Gorge Wilderness Area",
+      "administered_by": ["BLM-UNCOMPAHGRE-FO"],
+      "source_url": "https://www.blm.gov/visit/gunnison-gorge-wilderness",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Tabeguache Wilderness Area",
+      "administered_by": ["BLM-UNCOMPAHGRE-FO"],
+      "source_url": "https://www.blm.gov/office/uncompahgre-field-office",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Westwater Canyon Wilderness Area",
+      "administered_by": ["BLM-MOAB-FO"],
+      "source_url": "https://www.blm.gov/visit/westwater-canyon",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Labyrinth Canyon Wilderness Area",
+      "administered_by": ["BLM-MOAB-FO"],
+      "source_url": "https://www.blm.gov/office/moab-field-office",
+      "last_verified": "2026-05-11"
+    },
+
+    {
+      "padus_unit_nm": "Grand Mesa National Forest",
+      "administered_by": ["USFS-R02-GMUG"],
+      "source_url": "https://www.fs.usda.gov/main/gmug/home",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Uncompahgre National Forest",
+      "administered_by": ["USFS-R02-GMUG"],
+      "source_url": "https://www.fs.usda.gov/main/gmug/home",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Gunnison National Forest",
+      "administered_by": ["USFS-R02-GMUG"],
+      "source_url": "https://www.fs.usda.gov/main/gmug/home",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Manti-La Sal National Forest",
+      "administered_by": ["USFS-R04-MTI-LASAL"],
+      "source_url": "https://www.fs.usda.gov/main/mantilasal/home",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "San Juan National Forest",
+      "administered_by": ["USFS-R02-SJN"],
+      "source_url": "https://www.fs.usda.gov/main/sanjuan/home",
+      "last_verified": "2026-05-11"
+    },
+
+    {
+      "padus_unit_nm": "Whitehouse Mountain Roadless Area",
+      "administered_by": ["USFS-R02-GMUG"],
+      "source_url": "https://www.fs.usda.gov/main/gmug/home",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Mount Sneffels Wilderness",
+      "administered_by": ["USFS-R02-GMUG"],
+      "source_url": "https://www.wilderness.net/visit-wilderness/?ID=395",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Lizard Head Wilderness",
+      "administered_by": ["USFS-R02-GMUG", "USFS-R02-SJN"],
+      "source_url": "https://www.wilderness.net/visit-wilderness/?ID=341",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Big Blue Wilderness",
+      "administered_by": ["USFS-R02-GMUG"],
+      "source_url": "https://www.fs.usda.gov/main/gmug/home",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Powderhorn  Wilderness Area",
+      "administered_by": ["USFS-R02-GMUG"],
+      "source_url": "https://www.fs.usda.gov/main/gmug/home",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Uncompahgre Wilderness",
+      "administered_by": ["USFS-R02-GMUG"],
+      "source_url": "https://www.fs.usda.gov/main/gmug/home",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Dark Canyon Wilderness",
+      "administered_by": ["USFS-R04-MTI-LASAL"],
+      "source_url": "https://www.fs.usda.gov/main/mantilasal/home",
+      "last_verified": "2026-05-11"
+    },
+
+    {
+      "padus_unit_nm": "Canyonlands National Park",
+      "administered_by": ["NPS-CANY"],
+      "source_url": "https://www.nps.gov/cany/index.htm",
+      "last_verified": "2026-05-11"
+    },
+
+    {
+      "padus_unit_nm": "Mill Creek Canyon Wilderness Study Area",
+      "administered_by": ["BLM-MOAB-FO"],
+      "source_url": "https://www.blm.gov/programs/national-conservation-lands/utah/mill-creek-canyon-wsa",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Last Dollar/Sheep Creek Roadless Area",
+      "administered_by": ["USFS-R02-GMUG"],
+      "source_url": "https://www.fs.usda.gov/r02/gmug/recreation/last-dollar-road-638",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Hope Lake Roadless Area",
+      "administered_by": ["USFS-R02-GMUG", "USFS-R02-SJN"],
+      "source_url": "https://www.fs.usda.gov/r02/gmug/recreation/hope-lake-410",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Tabeguache Special Management Area",
+      "administered_by": ["USFS-R02-GMUG"],
+      "source_url": "https://www.fs.usda.gov/recarea/gmug/recarea?recid=32814",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Roubideau Special Management Area",
+      "administered_by": ["USFS-R02-GMUG"],
+      "source_url": "https://www.fs.usda.gov/r02/gmug/recreation/roubideau-pack-544",
+      "last_verified": "2026-05-11"
+    },
+    {
+      "padus_unit_nm": "Horse Mountain - Mans Peak Roadless Area",
+      "administered_by": ["USFS-R04-MTI-LASAL"],
+      "source_url": "https://www.fs.usda.gov/r04/manti-lasal/recreation/trails/manns-peak-trail",
+      "last_verified": "2026-05-11"
+    }
+  ]
+}
